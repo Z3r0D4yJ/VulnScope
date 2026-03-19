@@ -1,0 +1,410 @@
+{% extends "base.html" %}
+
+{% block title %}VulnScope — Broken Authentication{% endblock %}
+
+{% block content %}
+<section class="kb-detail">
+    <a href="/knowledge" class="kb-detail__back">← Knowledge Base</a>
+
+    <h1 class="page-title">Broken Authentication</h1>
+    <p class="page-subtitle">
+        Broken Authentication (OWASP A07:2021) ontstaat wanneer de authenticatie-mechanismen
+        van een applicatie zwak of foutief geïmplementeerd zijn. Aanvallers kunnen hierdoor
+        wachtwoorden raden, sessies overnemen, of inlogcontroles volledig omzeilen.
+    </p>
+
+    <nav class="kb-toc">
+        <h3 class="kb-toc__title">Inhoud</h3>
+        <ol class="kb-toc__list">
+            <li><a href="#what">Wat is authenticatie?</a></li>
+            <li><a href="#types">Types aanvallen</a></li>
+            <li><a href="#bruteforce">Brute Force & Enumeration</a></li>
+            <li><a href="#default">Default Credentials</a></li>
+            <li><a href="#errors">Verbose Error Messages</a></li>
+            <li><a href="#reset">Password Reset Flaws</a></li>
+            <li><a href="#session">Session Management</a></li>
+            <li><a href="#2fa">2FA Bypass</a></li>
+            <li><a href="#tools">Tools & Technieken</a></li>
+            <li><a href="#prevention">Preventie</a></li>
+        </ol>
+    </nav>
+
+    <!-- 1. What -->
+    <article class="kb-article" id="what">
+        <h2>1. Wat is authenticatie?</h2>
+        <p>
+            Authenticatie is het proces waarbij een applicatie verifieert <strong>wie je bent</strong>.
+            Meestal gaat dit via een gebruikersnaam en wachtwoord, maar het kan ook via tokens,
+            biometrie, of multi-factor authenticatie.
+        </p>
+        <div class="kb-info-box">
+            <div class="kb-info-box__title">💡 Authenticatie vs. Autorisatie (herhaling)</div>
+            <p>
+                <strong>Authenticatie</strong> = "Wie ben je?" → Inloggen<br>
+                <strong>Autorisatie</strong> = "Wat mag je?" → Rechten controleren<br><br>
+                Broken Authentication gaat over het eerste: het inlogproces zelf is zwak.
+                Broken Access Control (vorige module) gaat over het tweede.
+            </p>
+        </div>
+        <p>Hoe werkt authenticatie normaal?</p>
+        <div class="kb-example">
+            <div class="kb-example__title">Authenticatie flow</div>
+            <p>1. Gebruiker stuurt username + password naar de server</p>
+            <p>2. Server controleert credentials tegen de database</p>
+            <p>3. Server maakt een <strong>sessie</strong> aan en stuurt een <strong>session cookie</strong> terug</p>
+            <p>4. Bij elk volgend request stuurt de browser de cookie mee</p>
+            <p>5. Server verifieert de sessie bij elk request</p>
+            <p>6. Bij uitloggen wordt de sessie vernietigd</p>
+        </div>
+    </article>
+
+    <!-- 2. Types -->
+    <article class="kb-article" id="types">
+        <h2>2. Types aanvallen</h2>
+        <div class="kb-table-wrapper">
+            <table class="kb-table">
+                <thead>
+                    <tr><th>Aanval</th><th>Wat het is</th><th>Voorbeeld</th></tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Brute Force</strong></td>
+                        <td>Alle mogelijke wachtwoorden proberen</td>
+                        <td>Burp Suite Intruder met woordenlijst</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Credential Stuffing</strong></td>
+                        <td>Gelekte username/password combinaties proberen</td>
+                        <td>Lijsten van eerdere datalekken gebruiken</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Username Enumeration</strong></td>
+                        <td>Achterhalen welke usernames bestaan</td>
+                        <td>Verschil in error messages</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Default Credentials</strong></td>
+                        <td>Standaard wachtwoorden proberen</td>
+                        <td>admin/admin, admin/password</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Session Hijacking</strong></td>
+                        <td>Sessie cookie stelen of raden</td>
+                        <td>Voorspelbare session IDs</td>
+                    </tr>
+                    <tr>
+                        <td><strong>2FA Bypass</strong></td>
+                        <td>Twee-factor authenticatie omzeilen</td>
+                        <td>Direct naar dashboard navigeren na stap 1</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </article>
+
+    <!-- 3. Brute Force -->
+    <article class="kb-article" id="bruteforce">
+        <h2>3. Brute Force & Enumeration</h2>
+        <p>
+            Bij een brute force aanval probeer je systematisch alle mogelijke wachtwoorden
+            tot je de juiste vindt. Dit is mogelijk wanneer de applicatie <strong>geen
+            rate limiting</strong> of <strong>account lockout</strong> heeft.
+        </p>
+
+        <section class="kb-technique">
+            <h3>3.1 Directory Fuzzing</h3>
+            <p>
+                Voordat je kunt inloggen, moet je eerst de loginpagina vinden. Met tools als
+                <strong>gobuster</strong> of <strong>ffuf</strong> kun je verborgen pagina's ontdekken.
+            </p>
+            <div class="kb-code">
+                <div class="kb-code__title">gobuster — directory enumeration</div>
+                <pre><code># Zoek verborgen directories met een woordenlijst
+gobuster dir -u http://localhost:8083/ -w fuzz.txt
+
+# Output voorbeeld:
+# /AdminTools    (Status: 200)
+# /login         (Status: 200)
+# /backup        (Status: 403)</code></pre>
+            </div>
+            <div class="kb-code">
+                <div class="kb-code__title">ffuf — directory fuzzing</div>
+                <pre><code># FUZZ is de placeholder die vervangen wordt door woorden uit de lijst
+ffuf -u http://localhost:8083/FUZZ -w fuzz.txt
+
+# Met filters (verberg responses van bepaalde grootte)
+ffuf -u http://localhost:8083/FUZZ -w fuzz.txt -fs 404</code></pre>
+            </div>
+        </section>
+
+        <section class="kb-technique">
+            <h3>3.2 Login Brute Force met Burp Suite</h3>
+            <p>
+                Zodra je een loginpagina hebt gevonden, kun je met <strong>Burp Suite Intruder</strong>
+                een brute force aanval opzetten. Dit is precies wat je deed in de labs.
+            </p>
+            <div class="kb-example">
+                <div class="kb-example__title">Stappen: Cluster Bomb aanval</div>
+                <p>1. Intercept een login request met Burp Suite</p>
+                <p>2. Stuur het request naar <strong>Intruder</strong> (CTRL+I)</p>
+                <p>3. Zet het attack type op <strong>Cluster Bomb</strong></p>
+                <p>4. Markeer username en password als variabelen met <code>§</code></p>
+                <p>5. Voeg woordenlijsten toe voor beide payloads</p>
+                <p>6. Zet <strong>URL-encoding</strong> uit als het JSON is</p>
+                <p>7. Start de aanval en sorteer op <strong>Status code</strong> of <strong>Length</strong></p>
+                <p>8. Een response met status 200 en afwijkende lengte = succesvolle login</p>
+            </div>
+        </section>
+
+        <section class="kb-technique">
+            <h3>3.3 POST Brute Force met ffuf</h3>
+            <p>
+                Voor snellere brute force aanvallen is <strong>ffuf</strong> ideaal.
+                Je kunt zowel username als password fuzzen en resultaten filteren.
+            </p>
+            <div class="kb-code">
+                <div class="kb-code__title">ffuf — POST brute force</div>
+                <pre><code># Twee woordenlijsten: W1 voor username, W2 voor password
+# -fs 1287 filtert foute responses (response size van een failed login)
+ffuf -w Dict.txt:W1 -w Dict.txt:W2 \
+  -u http://localhost:8083/login \
+  -X POST \
+  -d "username=W1&password=W2" \
+  -H "Content-Type: application/x-www-form-urlencoded" \
+  -fs 1287</code></pre>
+            </div>
+            <div class="kb-info-box">
+                <div class="kb-info-box__title">💡 Hoe bepaal je de filter size?</div>
+                <p>
+                    Doe eerst een handmatige foute login en noteer de <strong>response size</strong>.
+                    Gebruik die waarde met <code>-fs</code> om alle foute responses te verbergen.
+                    Wat overblijft is de succesvolle login.
+                </p>
+            </div>
+        </section>
+    </article>
+
+    <!-- 4. Default Credentials -->
+    <article class="kb-article" id="default">
+        <h2>4. Default Credentials</h2>
+        <p>
+            Veel applicaties worden geïnstalleerd met standaard wachtwoorden die nooit
+            veranderd worden. De meest voorkomende:
+        </p>
+        <div class="kb-table-wrapper">
+            <table class="kb-table">
+                <thead><tr><th>Username</th><th>Password</th></tr></thead>
+                <tbody>
+                    <tr><td>admin</td><td>admin</td></tr>
+                    <tr><td>admin</td><td>password</td></tr>
+                    <tr><td>admin</td><td>admin123</td></tr>
+                    <tr><td>root</td><td>root</td></tr>
+                    <tr><td>test</td><td>test</td></tr>
+                    <tr><td>user</td><td>123456</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <p>
+            In je labs logde je succesvol in met <code>admin/admin</code> en
+            <code>admin@juice-sh.op/admin123</code>. Dit zijn klassieke voorbeelden van
+            default credentials die nooit aangepast zijn.
+        </p>
+    </article>
+
+    <!-- 5. Verbose Errors -->
+    <article class="kb-article" id="errors">
+        <h2>5. Verbose Error Messages</h2>
+        <p>
+            Als een applicatie verschillende foutmeldingen geeft voor een verkeerde username
+            vs. een verkeerd wachtwoord, kan een aanvaller eerst <strong>geldige usernames
+            achterhalen</strong> en daarna alleen het wachtwoord brute-forcen.
+        </p>
+        <div class="kb-example">
+            <div class="kb-example__title">Voorbeeld: Username enumeration</div>
+            <div class="kb-code">
+                <div class="kb-code__title">Foute username</div>
+                <pre><code>POST /login
+username=nietbestaand&password=test
+
+Response: "User not found"  ← onthult dat user NIET bestaat</code></pre>
+            </div>
+            <div class="kb-code">
+                <div class="kb-code__title">Goede username, fout wachtwoord</div>
+                <pre><code>POST /login
+username=admin&password=foutwachtwoord
+
+Response: "Incorrect password"  ← onthult dat user WEL bestaat</code></pre>
+            </div>
+            <p>
+                De <strong>correcte</strong> aanpak is altijd dezelfde foutmelding te tonen:
+                <code>"Invalid username or password"</code> — geen onderscheid.
+            </p>
+        </div>
+    </article>
+
+    <!-- 6. Password Reset -->
+    <article class="kb-article" id="reset">
+        <h2>6. Password Reset Flaws</h2>
+        <p>
+            Password reset functionaliteit is inherent gevaarlijk omdat het authenticatie
+            moet omzeilen. Veelvoorkomende fouten:
+        </p>
+        <div class="kb-prevention-list">
+            <div class="kb-prevention-item">
+                <div class="kb-prevention-item__title">Voorspelbare reset URL</div>
+                <p><code>/reset-password?user=victim</code> — aanvaller wijzigt de username parameter.</p>
+            </div>
+            <div class="kb-prevention-item">
+                <div class="kb-prevention-item__title">Token niet gevalideerd bij submit</div>
+                <p>Server controleert het token wel bij het openen, maar niet bij het versturen van het
+                   nieuwe wachtwoord. Aanvaller kan het token verwijderen en de username wijzigen.</p>
+            </div>
+            <div class="kb-prevention-item">
+                <div class="kb-prevention-item__title">Wachtwoord via email</div>
+                <p>Wachtwoord in plaintext via email sturen. Email is onversleuteld en kan onderschept worden.</p>
+            </div>
+        </div>
+    </article>
+
+    <!-- 7. Session Management -->
+    <article class="kb-article" id="session">
+        <h2>7. Session Management</h2>
+        <p>
+            Na het inloggen krijg je een <strong>session cookie</strong>. Als deze cookie
+            onveilig is, kan een aanvaller je sessie overnemen.
+        </p>
+        <div class="kb-table-wrapper">
+            <table class="kb-table">
+                <thead><tr><th>Probleem</th><th>Risico</th></tr></thead>
+                <tbody>
+                    <tr><td>Voorspelbaar session ID (bijv. oplopend nummer)</td><td>Aanvaller kan andere sessies raden</td></tr>
+                    <tr><td>Kort session ID</td><td>Brute force mogelijk</td></tr>
+                    <tr><td>Geen <code>Secure</code> flag</td><td>Cookie verstuurd over HTTP</td></tr>
+                    <tr><td>Geen <code>HttpOnly</code> flag</td><td>Cookie stealable via XSS</td></tr>
+                    <tr><td>Geen <code>SameSite</code> flag</td><td>CSRF aanvallen mogelijk</td></tr>
+                    <tr><td>Sessie niet vernietigd bij logout</td><td>Sessie herbruikbaar na uitloggen</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </article>
+
+    <!-- 8. 2FA Bypass -->
+    <article class="kb-article" id="2fa">
+        <h2>8. 2FA Bypass</h2>
+        <p>
+            Twee-factor authenticatie (2FA) voegt een extra beveiligingslaag toe, maar
+            kan slecht geïmplementeerd zijn. De meest voorkomende bypass:
+        </p>
+        <div class="kb-example">
+            <div class="kb-example__title">Direct naar dashboard navigeren</div>
+            <p>Na het invoeren van username/password (stap 1), navigeer je direct naar
+               <code>/dashboard</code> zonder de verificatiecode in te voeren (stap 2).
+               Als de server niet controleert of stap 2 voltooid is, ben je ingelogd.</p>
+        </div>
+        <div class="kb-example">
+            <div class="kb-example__title">Cookie manipulatie</div>
+            <p>Na stap 1 krijg je een cookie <code>account=jouw-username</code>.
+               Verander deze naar <code>account=victim-user</code> en verstuur de
+               verificatiecode. De server denkt dat je het slachtoffer bent.</p>
+            <div class="kb-code">
+                <pre><code>POST /login-steps/second HTTP/1.1
+Cookie: account=victim-user
+verification-code=123456</code></pre>
+            </div>
+        </div>
+    </article>
+
+    <!-- 9. Tools -->
+    <article class="kb-article" id="tools">
+        <h2>9. Tools & Technieken</h2>
+        <div class="kb-code">
+            <div class="kb-code__title">Burp Suite Intruder — Brute force aanval</div>
+            <pre><code># 1. Intercept login request
+# 2. Send to Intruder (CTRL+I)
+# 3. Attack type: Cluster Bomb
+# 4. Markeer §username§ en §password§
+# 5. Payload 1: usernames lijst
+# 6. Payload 2: passwords lijst
+# 7. Start attack → sorteer op Length of Status</code></pre>
+        </div>
+        <div class="kb-code">
+            <div class="kb-code__title">ffuf — Snelle POST brute force</div>
+            <pre><code># Basis login brute force
+ffuf -w users.txt:W1 -w passwords.txt:W2 \
+  -u http://target/login \
+  -X POST -d "user=W1&pass=W2" \
+  -H "Content-Type: application/x-www-form-urlencoded" \
+  -fs 1287
+
+# Directory enumeration
+ffuf -u http://target/FUZZ -w wordlist.txt</code></pre>
+        </div>
+        <div class="kb-code">
+            <div class="kb-code__title">gobuster — Directory enumeration</div>
+            <pre><code>gobuster dir -u http://target/ -w /usr/share/wordlists/common.txt</code></pre>
+        </div>
+        <div class="kb-code">
+            <div class="kb-code__title">Hydra — Network login brute force</div>
+            <pre><code>hydra -l admin -P passwords.txt http-post-form \
+  "/login:username=^USER^&password=^PASS^:Invalid"</code></pre>
+        </div>
+    </article>
+
+    <!-- 10. Prevention -->
+    <article class="kb-article" id="prevention">
+        <h2>10. Preventie</h2>
+        <div class="kb-prevention-list">
+            <div class="kb-prevention-item">
+                <div class="kb-prevention-item__title">Rate limiting & account lockout</div>
+                <p>Beperk het aantal inlogpogingen (bijv. max 5 per minuut). Vergrendel accounts
+                   tijdelijk na te veel mislukte pogingen.</p>
+            </div>
+            <div class="kb-prevention-item">
+                <div class="kb-prevention-item__title">CAPTCHA toevoegen</div>
+                <p>Voeg een CAPTCHA toe na een paar mislukte pogingen om geautomatiseerde
+                   aanvallen te blokkeren.</p>
+            </div>
+            <div class="kb-prevention-item">
+                <div class="kb-prevention-item__title">Generieke foutmeldingen</div>
+                <p>Gebruik altijd dezelfde melding: <code>"Ongeldige gebruikersnaam of wachtwoord"</code>.
+                   Maak geen onderscheid tussen foute username en fout wachtwoord.</p>
+            </div>
+            <div class="kb-prevention-item">
+                <div class="kb-prevention-item__title">Sterk wachtwoordbeleid</div>
+                <p>Vereis minimaal 10 tekens, mix van hoofd-/kleine letters, cijfers en speciale tekens.
+                   Controleer tegen bekende gelekte wachtwoorden (bijv. Have I Been Pwned API).</p>
+            </div>
+            <div class="kb-prevention-item">
+                <div class="kb-prevention-item__title">Secure session management</div>
+                <p>Gebruik lange, willekeurige session IDs. Zet altijd <code>Secure</code>,
+                   <code>HttpOnly</code>, en <code>SameSite</code> flags op cookies.
+                   Vernietig sessies bij uitloggen.</p>
+            </div>
+            <div class="kb-prevention-item">
+                <div class="kb-prevention-item__title">MFA correct implementeren</div>
+                <p>Controleer bij <strong>elke</strong> beschermde pagina of BEIDE authenticatiestappen
+                   voltooid zijn. Vertrouw niet op cookies die na stap 1 gezet worden.</p>
+            </div>
+            <div class="kb-prevention-item">
+                <div class="kb-prevention-item__title">Default credentials wijzigen</div>
+                <p>Verander standaard wachtwoorden direct na installatie. Forceer een
+                   wachtwoordwijziging bij eerste login.</p>
+            </div>
+        </div>
+    </article>
+
+    <article class="kb-article" id="practice">
+        <h2>Oefenen</h2>
+        <p>Ga naar de <a href="/scan">Scanner</a> om de Broken Authentication module te gebruiken.</p>
+        <div class="kb-info-box">
+            <div class="kb-info-box__title">⚠️ Lab omgevingen</div>
+            <p>
+                <strong>Juice Shop:</strong> Admin login brute force, Jim's Star Trek wachtwoord<br>
+                <strong>PortSwigger:</strong> Username enumeration, password reset labs<br>
+                <strong>WebGoat:</strong> Insecure Login, Password Reset<br>
+                <strong>Custom lab:</strong> <code>docker run -d -p 80:80 koenkoreman/pentestinglab3</code>
+            </p>
+        </div>
+    </article>
+</section>
+{% endblock %}

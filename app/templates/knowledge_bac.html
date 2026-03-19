@@ -1,0 +1,490 @@
+{% extends "base.html" %}
+
+{% block title %}VulnScope — Broken Access Control{% endblock %}
+
+{% block content %}
+<section class="kb-detail">
+    <a href="/knowledge" class="kb-detail__back">← Knowledge Base</a>
+
+    <h1 class="page-title">Broken Access Control</h1>
+    <p class="page-subtitle">
+        Broken Access Control is de #1 vulnerability in de OWASP Top 10.
+        Het ontstaat wanneer een applicatie niet goed controleert of een gebruiker
+        wel de juiste <strong>rechten</strong> heeft om iets te doen of te zien.
+    </p>
+
+    <nav class="kb-toc">
+        <h3 class="kb-toc__title">Inhoud</h3>
+        <ol class="kb-toc__list">
+            <li><a href="#what">Wat is Broken Access Control?</a></li>
+            <li><a href="#types">Types aanvallen</a></li>
+            <li><a href="#idor">IDOR in detail</a></li>
+            <li><a href="#privesc">Privilege Escalation</a></li>
+            <li><a href="#forced">Forced Browsing & Sensitive Files</a></li>
+            <li><a href="#cors">CORS Misconfiguratie</a></li>
+            <li><a href="#errors">Error Information Leaks</a></li>
+            <li><a href="#tools">Tools & Technieken</a></li>
+            <li><a href="#prevention">Preventie</a></li>
+            <li><a href="#practice">Oefenen</a></li>
+        </ol>
+    </nav>
+
+    <!-- 1. What -->
+    <article class="kb-article" id="what">
+        <h2>1. Wat is Broken Access Control?</h2>
+        <p>
+            Stel je voor: je bent ingelogd als gewone gebruiker op een website. Normaal
+            mag je alleen jouw eigen profiel bekijken. Maar wat als je in de URL het nummer
+            verandert en plots het profiel van iemand anders kunt zien? Of wat als je
+            <code>?admin=true</code> aan de URL toevoegt en opeens admin-rechten hebt?
+        </p>
+        <p>
+            Dat is <strong>Broken Access Control</strong>: de applicatie controleert niet
+            (of niet goed) of je de juiste rechten hebt voor wat je probeert te doen.
+        </p>
+        <div class="kb-info-box">
+            <div class="kb-info-box__title">💡 Authenticatie vs. Autorisatie</div>
+            <p>
+                <strong>Authenticatie</strong> = "Wie ben je?" (inloggen met username/password)<br>
+                <strong>Autorisatie</strong> = "Wat mag je doen?" (welke pagina's, welke data)<br><br>
+                Broken Access Control gaat over <strong>autorisatie</strong>. Je bent misschien
+                correct ingelogd, maar de app controleert niet of je iets <em>mag</em> doen.
+            </p>
+        </div>
+    </article>
+
+    <!-- 2. Types -->
+    <article class="kb-article" id="types">
+        <h2>2. Types aanvallen</h2>
+        <p>Broken Access Control komt in veel vormen voor. De belangrijkste:</p>
+
+        <div class="kb-table-wrapper">
+            <table class="kb-table">
+                <thead>
+                    <tr>
+                        <th>Type</th>
+                        <th>Wat het is</th>
+                        <th>Voorbeeld</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>IDOR</strong></td>
+                        <td>Object references manipuleren</td>
+                        <td><code>/user?id=123</code> → <code>/user?id=124</code></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Privilege Escalation</strong></td>
+                        <td>Hogere rechten verkrijgen</td>
+                        <td><code>?name=admin</code> of <code>?is_admin=true</code></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Forced Browsing</strong></td>
+                        <td>Direct naar verborgen pagina's gaan</td>
+                        <td><code>/admin/dashboard</code> rechtstreeks bezoeken</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Sensitive File Exposure</strong></td>
+                        <td>Config/backup bestanden toegankelijk</td>
+                        <td><code>/.env</code>, <code>/.git/config</code></td>
+                    </tr>
+                    <tr>
+                        <td><strong>HTTP Method Tampering</strong></td>
+                        <td>Andere HTTP methodes proberen</td>
+                        <td>PUT/DELETE requests waar alleen GET zou mogen</td>
+                    </tr>
+                    <tr>
+                        <td><strong>CORS Misconfiguratie</strong></td>
+                        <td>Cross-origin requests toestaan</td>
+                        <td>Elke website kan API requests maken</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </article>
+
+    <!-- 3. IDOR -->
+    <article class="kb-article" id="idor">
+        <h2>3. IDOR — Insecure Direct Object Reference</h2>
+        <p>
+            IDOR is een van de meest voorkomende en makkelijkst te vinden kwetsbaarheden.
+            Het idee is simpel: de applicatie gebruikt een <strong>direct ID</strong> (nummer,
+            bestandsnaam) in de URL of request, en controleert niet of jij dat object mag bekijken.
+        </p>
+
+        <div class="kb-example">
+            <div class="kb-example__title">Voorbeeld 1: Gebruikersprofiel</div>
+            <p>Je bent ingelogd en je profiel URL is:</p>
+            <div class="kb-code">
+                <pre><code>https://example.com/profile?user_id=1337</code></pre>
+            </div>
+            <p>Wat als je het ID verandert?</p>
+            <div class="kb-code">
+                <pre><code>https://example.com/profile?user_id=1338</code></pre>
+            </div>
+            <p>Als je nu het profiel van een andere gebruiker ziet → <strong>IDOR</strong>.</p>
+        </div>
+
+        <div class="kb-example">
+            <div class="kb-example__title">Voorbeeld 2: Sequentiële bestanden</div>
+            <p>Een pagina toont links naar databestanden:</p>
+            <div class="kb-code">
+                <pre><code>/static/data/file1.json
+/static/data/file2.json
+/static/data/file4.json   ← file3 ontbreekt!
+/static/data/file5.json</code></pre>
+            </div>
+            <p>Door manueel naar <code>/static/data/file3.json</code> te gaan, vind je
+                een verborgen bestand met gevoelige data. Dit is precies wat je in de labs deed.</p>
+        </div>
+
+        <div class="kb-info-box">
+            <div class="kb-info-box__title">💡 Hoe herken je IDOR?</div>
+            <p>
+                Zoek naar <strong>nummers in URLs</strong>: <code>?id=</code>, <code>?user=</code>,
+                <code>?order=</code>, <code>?file=</code>. Als je deze kunt aanpassen en
+                andere data terugkrijgt, is er een IDOR probleem.
+            </p>
+        </div>
+    </article>
+
+    <!-- 4. Privilege Escalation -->
+    <article class="kb-article" id="privesc">
+        <h2>4. Privilege Escalation</h2>
+        <p>
+            Bij privilege escalation probeer je <strong>hogere rechten</strong> te krijgen
+            dan je zou mogen hebben. Er zijn twee types:
+        </p>
+
+        <section class="kb-technique">
+            <h3>4.1 Horizontale Privilege Escalation</h3>
+            <p>
+                Je krijgt toegang tot data van <strong>een andere gebruiker</strong> met dezelfde
+                rechten als jij. Bijvoorbeeld: gebruiker A kan de gegevens van gebruiker B bekijken.
+                Dit overlapt vaak met IDOR.
+            </p>
+        </section>
+
+        <section class="kb-technique">
+            <h3>4.2 Verticale Privilege Escalation</h3>
+            <p>
+                Je krijgt <strong>hogere rechten</strong> dan je zou mogen hebben. Bijvoorbeeld:
+                een normale gebruiker krijgt admin-rechten.
+            </p>
+
+            <div class="kb-example">
+                <div class="kb-example__title">Voorbeeld: Parameter toevoegen</div>
+                <p>Bij het aanmaken van een account stuurt de browser dit request:</p>
+                <div class="kb-code">
+                    <div class="kb-code__title">Normaal request</div>
+                    <pre><code>GET /register?action=new&uid=jasper&pw=password123</code></pre>
+                </div>
+                <p>Met Burp Suite voeg je een extra parameter toe:</p>
+                <div class="kb-code">
+                    <div class="kb-code__title">Gemanipuleerd request</div>
+                    <pre><code>GET /register?action=new&uid=jasper&pw=password123&is_admin=True</code></pre>
+                </div>
+                <p>
+                    Als de server deze parameter blindelings accepteert, heb je nu een
+                    admin account aangemaakt. Dit is wat je deed in de Google Gruyere lab.
+                </p>
+            </div>
+
+            <div class="kb-example">
+                <div class="kb-example__title">Voorbeeld: Hidden form fields</div>
+                <p>Een formulier bevat een verborgen veld:</p>
+                <div class="kb-code">
+                    <pre><code>&lt;input type="hidden" name="role" value="user"&gt;</code></pre>
+                </div>
+                <p>
+                    Via DevTools of Burp Suite kun je <code>value="user"</code> veranderen naar
+                    <code>value="admin"</code> voordat het formulier wordt verstuurd.
+                </p>
+            </div>
+        </section>
+    </article>
+
+    <!-- 5. Forced Browsing & Sensitive Files -->
+    <article class="kb-article" id="forced">
+        <h2>5. Forced Browsing & Sensitive Files</h2>
+
+        <section class="kb-technique">
+            <h3>5.1 Forced Browsing</h3>
+            <p>
+                Forced browsing is simpelweg <strong>direct naar URLs gaan</strong> die je
+                normaal niet zou zien. De applicatie toont geen link naar <code>/admin</code>,
+                maar als je het zelf intypt, kom je er wel.
+            </p>
+            <div class="kb-code">
+                <div class="kb-code__title">Veelvoorkomende admin paden</div>
+                <pre><code>/admin
+/admin/dashboard
+/administrator
+/wp-admin         (WordPress)
+/phpmyadmin       (Database)
+/console          (Debug console)
+/swagger          (API documentatie)
+/graphiql         (GraphQL interface)
+/actuator/env     (Spring Boot config)</code></pre>
+            </div>
+        </section>
+
+        <section class="kb-technique">
+            <h3>5.2 Sensitive File Exposure</h3>
+            <p>
+                Veel applicaties laten per ongeluk configuratie- of backupbestanden
+                toegankelijk op de webserver:
+            </p>
+            <div class="kb-table-wrapper">
+                <table class="kb-table">
+                    <thead>
+                        <tr>
+                            <th>Bestand</th>
+                            <th>Wat het bevat</th>
+                            <th>Risico</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><code>/.env</code></td>
+                            <td>Database wachtwoorden, API keys, secrets</td>
+                            <td class="kb-finding--high" style="border-left:none;border-radius:0;">Kritiek</td>
+                        </tr>
+                        <tr>
+                            <td><code>/.git/config</code></td>
+                            <td>Git repository info — broncode downloadbaar</td>
+                            <td class="kb-finding--high" style="border-left:none;border-radius:0;">Kritiek</td>
+                        </tr>
+                        <tr>
+                            <td><code>/backup.sql</code></td>
+                            <td>Volledige database dump</td>
+                            <td class="kb-finding--high" style="border-left:none;border-radius:0;">Kritiek</td>
+                        </tr>
+                        <tr>
+                            <td><code>/phpinfo.php</code></td>
+                            <td>Volledige PHP/server configuratie</td>
+                            <td class="kb-finding--medium" style="border-left:none;border-radius:0;">Hoog</td>
+                        </tr>
+                        <tr>
+                            <td><code>/package.json</code></td>
+                            <td>Lijst van gebruikte libraries + versies</td>
+                            <td class="kb-finding--low" style="border-left:none;border-radius:0;">Medium</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </article>
+
+    <!-- 6. CORS -->
+    <article class="kb-article" id="cors">
+        <h2>6. CORS Misconfiguratie</h2>
+        <p>
+            <strong>CORS</strong> (Cross-Origin Resource Sharing) bepaalt welke andere websites
+            requests mogen maken naar jouw server. Als dit verkeerd is geconfigureerd,
+            kan een aanvaller vanuit zijn eigen website requests sturen namens het slachtoffer.
+        </p>
+
+        <div class="kb-example">
+            <div class="kb-example__title">Gevaarlijke configuraties</div>
+            <div class="kb-code">
+                <div class="kb-code__title">Wildcard — iedereen mag requests maken</div>
+                <pre><code>Access-Control-Allow-Origin: *</code></pre>
+            </div>
+            <div class="kb-code">
+                <div class="kb-code__title">Reflected origin — server stuurt de Origin terug</div>
+                <pre><code>Request:  Origin: https://evil.com
+Response: Access-Control-Allow-Origin: https://evil.com</code></pre>
+            </div>
+            <p>
+                Bij een reflected origin kan <strong>elke website</strong> geauthenticeerde
+                requests maken naar de kwetsbare server. De browser denkt dat het mag
+                omdat de server het expliciet toestaat.
+            </p>
+        </div>
+    </article>
+
+    <!-- 7. Error Info Leaks -->
+    <article class="kb-article" id="errors">
+        <h2>7. Error Information Leaks</h2>
+        <p>
+            Wanneer een applicatie een fout maakt, kan de foutmelding gevoelige informatie
+            onthullen: bestandspaden, database namen, stack traces, of zelfs keys.
+        </p>
+
+        <div class="kb-example">
+            <div class="kb-example__title">Voorbeeld uit de labs</div>
+            <p>Je vindt via robots.txt een verborgen pagina <code>/generate_error/</code>.
+               De hint zegt: gebruik parameter <code>err</code>.</p>
+            <div class="kb-code">
+                <pre><code>http://localhost/generate_error/?err=1
+
+Response:
+Invalid input: ... Key3: {7e4190k5m6}</code></pre>
+            </div>
+            <p>
+                De applicatie toont interne informatie (de key) in de error response.
+                In het echt zou dit een database connectiestring, bestandspad, of
+                stack trace kunnen zijn.
+            </p>
+        </div>
+
+        <div class="kb-info-box">
+            <div class="kb-info-box__title">💡 Wat zoek je in error responses?</div>
+            <p>
+                Bestandspaden (<code>/home/user/app/</code>), database errors (<code>SQLSTATE</code>,
+                <code>mysql_</code>), stack traces, versienummers, en alles wat je meer vertelt
+                over de interne werking van de applicatie.
+            </p>
+        </div>
+    </article>
+
+    <!-- 8. Tools -->
+    <article class="kb-article" id="tools">
+        <h2>8. Tools & Technieken</h2>
+
+        <div class="kb-code">
+            <div class="kb-code__title">Burp Suite — Request intercepten en manipuleren</div>
+            <pre><code># 1. Zet Burp Suite proxy aan
+# 2. Browse naar de target website
+# 3. Intercept het request
+# 4. Pas parameters aan (id, role, admin, etc.)
+# 5. Forward het aangepaste request
+
+# Voorbeeld: parameter toevoegen
+# Origineel: GET /register?uid=jasper&pw=test
+# Aangepast: GET /register?uid=jasper&pw=test&is_admin=True</code></pre>
+        </div>
+
+        <div class="kb-code">
+            <div class="kb-code__title">curl — IDOR testen</div>
+            <pre><code># Normaal profiel ophalen
+curl http://localhost/api/user/1
+
+# Ander profiel proberen
+curl http://localhost/api/user/2
+
+# Admin parameter toevoegen
+curl "http://localhost/?name=admin"
+
+# Andere HTTP methode proberen
+curl -X PUT http://localhost/api/user/1
+curl -X DELETE http://localhost/api/user/1
+
+# CORS testen
+curl -H "Origin: https://evil.com" -v http://localhost/api/data</code></pre>
+        </div>
+
+        <div class="kb-code">
+            <div class="kb-code__title">Browser DevTools — Hidden fields aanpassen</div>
+            <pre><code># 1. Inspecteer het formulier (F12)
+# 2. Zoek hidden input fields
+# 3. Verander de value:
+#    &lt;input type="hidden" name="role" value="user"&gt;
+#    →
+#    &lt;input type="hidden" name="role" value="admin"&gt;
+# 4. Submit het formulier</code></pre>
+        </div>
+    </article>
+
+    <!-- 9. Prevention -->
+    <article class="kb-article" id="prevention">
+        <h2>9. Preventie</h2>
+
+        <div class="kb-prevention-list">
+            <div class="kb-prevention-item">
+                <div class="kb-prevention-item__title">Server-side autorisatie controleren</div>
+                <p>
+                    Controleer <strong>altijd op de server</strong> of de gebruiker rechten heeft
+                    voor de gevraagde actie. Vertrouw nooit op client-side checks of hidden fields.
+                </p>
+                <div class="kb-code">
+                    <div class="kb-code__title">Python voorbeeld</div>
+                    <pre><code># FOUT - vertrouwt de URL parameter
+@app.route("/profile")
+def profile():
+    user_id = request.args.get("user_id")
+    return get_profile(user_id)
+
+# GOED - controleert of je dit profiel mag zien
+@app.route("/profile")
+def profile():
+    user_id = request.args.get("user_id")
+    if user_id != current_user.id and not current_user.is_admin:
+        abort(403)
+    return get_profile(user_id)</code></pre>
+                </div>
+            </div>
+
+            <div class="kb-prevention-item">
+                <div class="kb-prevention-item__title">Onvoorspelbare IDs gebruiken</div>
+                <p>
+                    Gebruik <strong>UUIDs</strong> in plaats van sequentiële nummers.
+                    <code>/user/550e8400-e29b</code> is veel moeilijker te raden dan <code>/user/123</code>.
+                </p>
+            </div>
+
+            <div class="kb-prevention-item">
+                <div class="kb-prevention-item__title">Deny by default</div>
+                <p>
+                    Blokkeer standaard alle toegang en geef expliciet rechten waar nodig.
+                    Niet andersom.
+                </p>
+            </div>
+
+            <div class="kb-prevention-item">
+                <div class="kb-prevention-item__title">Geen gevoelige info in errors</div>
+                <p>
+                    Gebruik generieke error pagina's in productie. Toon nooit stack traces,
+                    bestandspaden, of database errors aan gebruikers.
+                </p>
+            </div>
+
+            <div class="kb-prevention-item">
+                <div class="kb-prevention-item__title">CORS correct configureren</div>
+                <p>
+                    Sta alleen specifieke, vertrouwde origins toe. Gebruik nooit <code>*</code>
+                    in combinatie met credentials.
+                </p>
+            </div>
+
+            <div class="kb-prevention-item">
+                <div class="kb-prevention-item__title">Sensitive files blokkeren</div>
+                <p>
+                    Configureer je webserver om toegang te blokkeren tot <code>.env</code>,
+                    <code>.git</code>, backup bestanden, en andere configuratiebestanden.
+                </p>
+                <div class="kb-code">
+                    <div class="kb-code__title">Nginx voorbeeld</div>
+                    <pre><code># Blokkeer dotfiles
+location ~ /\. {
+    deny all;
+    return 404;
+}</code></pre>
+                </div>
+            </div>
+        </div>
+    </article>
+
+    <!-- 10. Practice -->
+    <article class="kb-article" id="practice">
+        <h2>10. Oefenen</h2>
+        <p>
+            Ga naar de <a href="/scan">Scanner</a> pagina en voer een URL in om de
+            Broken Access Control scanner te gebruiken. De scanner test automatisch op
+            IDOR, parameter manipulatie, forced browsing, en meer.
+        </p>
+        <div class="kb-info-box">
+            <div class="kb-info-box__title">⚠️ Belangrijk</div>
+            <p>
+                Scan alleen websites waar je <strong>toestemming</strong> voor hebt.
+                Gebruik lab-omgevingen om te oefenen:<br><br>
+                <strong>Juice Shop:</strong> <code>docker run --rm -p 3000:3000 bkimminich/juice-shop</code><br>
+                <strong>WebGoat:</strong> Insecure Direct Object References lessen<br>
+                <strong>Google Gruyere:</strong> Privilege escalation via parameter manipulatie<br>
+                <strong>Custom labs:</strong> <code>docker run -d -p 80:80 koenkoreman/pentestinglab2</code>
+            </p>
+        </div>
+    </article>
+</section>
+{% endblock %}

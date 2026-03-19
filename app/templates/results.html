@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block title %}VulnScope — Resultaten{% endblock %}
+
+{% block content %}
+<section class="results-section">
+    <h1 class="page-title">Scan Resultaten</h1>
+    <p class="page-subtitle">Bekijk de resultaten van je meest recente scan. Start een nieuwe scan via de <a href="/scan">Scanner</a> pagina.</p>
+
+    <div id="results-container">
+        <div class="empty-state">
+            <div class="empty-state__icon"><i class="ph-bold ph-clipboard-text"></i></div>
+            <h3>Geen resultaten</h3>
+            <p>Er zijn nog geen scan resultaten beschikbaar. Start een scan om te beginnen.</p>
+            <a href="/scan" class="btn btn--primary">Ga naar Scanner</a>
+        </div>
+    </div>
+</section>
+{% endblock %}

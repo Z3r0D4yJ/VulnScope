@@ -1,0 +1,499 @@
+{% extends "base.html" %}
+
+{% block title %}VulnScope — Fingerprinting{% endblock %}
+
+{% block content %}
+<section class="kb-detail">
+    <a href="/knowledge" class="kb-detail__back">← Knowledge Base</a>
+
+    <h1 class="page-title">Fingerprinting</h1>
+    <p class="page-subtitle">
+        Fingerprinting is de eerste stap in elke pentest: informatie verzamelen over het doelwit
+        <strong>zonder</strong> het systeem aan te vallen. Hoe meer je weet over de technologie achter
+        een website, hoe gerichter je verdere tests kunt uitvoeren.
+    </p>
+
+    <!-- Table of Contents -->
+    <nav class="kb-toc">
+        <h3 class="kb-toc__title">Inhoud</h3>
+        <ol class="kb-toc__list">
+            <li><a href="#what">Wat is fingerprinting?</a></li>
+            <li><a href="#why">Waarom is het belangrijk?</a></li>
+            <li><a href="#techniques">Technieken</a></li>
+            <li><a href="#tools">Tools & commando's</a></li>
+            <li><a href="#prevention">Preventie</a></li>
+            <li><a href="#practice">Oefenen</a></li>
+        </ol>
+    </nav>
+
+    <!-- 1. What -->
+    <article class="kb-article" id="what">
+        <h2>1. Wat is fingerprinting?</h2>
+        <p>
+            Fingerprinting (ook wel <strong>reconnaissance</strong> of <strong>information gathering</strong>
+            genoemd) is het proces waarbij je zoveel mogelijk informatie verzamelt over een webapplicatie
+            en de onderliggende infrastructuur. Dit gebeurt <em>passief</em> — je valt niets aan, je
+            observeert alleen.
+        </p>
+        <p>Denk aan het als een inbreker die eerst een huis bekijkt voordat hij iets probeert:
+            welke sloten zitten er op, zijn er camera's, wanneer is niemand thuis?
+        </p>
+        <div class="kb-info-box">
+            <div class="kb-info-box__title">💡 Passief vs. Actief</div>
+            <p>
+                <strong>Passief:</strong> Informatie verzamelen zonder direct met het doelwit te communiceren
+                (bijv. WHOIS, DNS records, Google dorking).<br>
+                <strong>Actief:</strong> Direct met het doelwit communiceren (bijv. HTTP requests sturen,
+                poorten scannen). De scanner in dit platform doet actieve fingerprinting.
+            </p>
+        </div>
+    </article>
+
+    <!-- 2. Why -->
+    <article class="kb-article" id="why">
+        <h2>2. Waarom is het belangrijk?</h2>
+        <p>
+            Zonder fingerprinting schiet je blind. Als je weet dat een website op <strong>Apache 2.4.49</strong>
+            draait, kun je gericht zoeken naar bekende kwetsbaarheden voor die versie. Als je ziet dat
+            er <strong>WordPress</strong> draait, weet je welke aanvallen (wp-admin, xmlrpc, plugin exploits)
+            relevant zijn.
+        </p>
+        <div class="kb-example">
+            <div class="kb-example__title">Voorbeeld scenario</div>
+            <p>Je scant een website en vindt:</p>
+            <ul>
+                <li>Server header: <code>Apache/2.4.49</code></li>
+                <li>Cookie: <code>PHPSESSID</code> → PHP wordt gebruikt</li>
+                <li>Meta tag: <code>generator: WordPress 5.8</code></li>
+                <li>robots.txt: <code>Disallow: /wp-admin/</code></li>
+            </ul>
+            <p>
+                Nu weet je: Apache 2.4.49 + PHP + WordPress 5.8. Je kunt nu gericht zoeken naar
+                CVE's (bekende kwetsbaarheden) voor exact deze combinatie.
+            </p>
+        </div>
+    </article>
+
+    <!-- 3. Techniques -->
+    <article class="kb-article" id="techniques">
+        <h2>3. Technieken</h2>
+
+        <!-- 3.1 HTTP Headers -->
+        <section class="kb-technique">
+            <h3>3.1 HTTP Response Headers</h3>
+            <p>
+                Wanneer je browser een pagina opvraagt, stuurt de server <strong>response headers</strong>
+                mee. Veel servers vertellen hierin exact welke software ze draaien.
+            </p>
+            <div class="kb-code">
+                <div class="kb-code__title">Commando</div>
+                <pre><code>curl -I https://example.com</code></pre>
+            </div>
+            <div class="kb-code">
+                <div class="kb-code__title">Voorbeeld output</div>
+                <pre><code>HTTP/1.1 200 OK
+Server: Apache/2.4.49 (Ubuntu)
+X-Powered-By: PHP/8.1.2
+Set-Cookie: PHPSESSID=abc123; path=/
+X-Frame-Options: SAMEORIGIN
+Content-Type: text/html; charset=UTF-8</code></pre>
+            </div>
+            <div class="kb-findings">
+                <div class="kb-finding kb-finding--medium">
+                    <strong>Server:</strong> Vertelt exact welke webserver draait (Apache 2.4.49 op Ubuntu)
+                </div>
+                <div class="kb-finding kb-finding--medium">
+                    <strong>X-Powered-By:</strong> Onthult de backend taal en versie (PHP 8.1.2)
+                </div>
+                <div class="kb-finding kb-finding--low">
+                    <strong>Set-Cookie:</strong> PHPSESSID bevestigt dat PHP wordt gebruikt
+                </div>
+            </div>
+            <div class="kb-info-box">
+                <div class="kb-info-box__title">🔧 DevTools alternatief</div>
+                <p>
+                    Je hoeft niet altijd curl te gebruiken. Open <strong>DevTools → Network tab</strong>,
+                    laad de pagina, klik op het eerste request, en bekijk de <strong>Response Headers</strong>.
+                </p>
+            </div>
+        </section>
+
+        <!-- 3.2 Cookies -->
+        <section class="kb-technique">
+            <h3>3.2 Cookie Analyse</h3>
+            <p>
+                Cookies verraden vaak welke technologie gebruikt wordt. Elke taal/framework heeft
+                typische cookie-namen:
+            </p>
+            <div class="kb-table-wrapper">
+                <table class="kb-table">
+                    <thead>
+                        <tr>
+                            <th>Cookie naam</th>
+                            <th>Technologie</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><code>PHPSESSID</code></td><td>PHP</td></tr>
+                        <tr><td><code>JSESSIONID</code></td><td>Java (Tomcat / Spring)</td></tr>
+                        <tr><td><code>ASP.NET_SessionId</code></td><td>ASP.NET</td></tr>
+                        <tr><td><code>connect.sid</code></td><td>Node.js (Express)</td></tr>
+                        <tr><td><code>csrftoken</code></td><td>Django (Python)</td></tr>
+                        <tr><td><code>laravel_session</code></td><td>Laravel (PHP)</td></tr>
+                        <tr><td><code>rack.session</code></td><td>Ruby (Rack/Rails)</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p>Daarnaast controleer je de <strong>security flags</strong> op cookies:</p>
+            <div class="kb-table-wrapper">
+                <table class="kb-table">
+                    <thead>
+                        <tr>
+                            <th>Flag</th>
+                            <th>Wat doet het?</th>
+                            <th>Risico als het mist</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><code>Secure</code></td>
+                            <td>Cookie wordt alleen via HTTPS verstuurd</td>
+                            <td>Cookie kan onderschept worden via HTTP</td>
+                        </tr>
+                        <tr>
+                            <td><code>HttpOnly</code></td>
+                            <td>Cookie is niet toegankelijk via JavaScript</td>
+                            <td>XSS kan cookies stelen</td>
+                        </tr>
+                        <tr>
+                            <td><code>SameSite</code></td>
+                            <td>Beperkt cross-site cookie verzending</td>
+                            <td>CSRF aanvallen mogelijk</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="kb-info-box">
+                <div class="kb-info-box__title">🔧 Cookies bekijken</div>
+                <p>
+                    <strong>DevTools → Application → Cookies</strong> toont alle cookies met hun waarden en flags.
+                    Je kunt ook <code>document.cookie</code> in de console typen (toont alleen niet-HttpOnly cookies).
+                </p>
+            </div>
+        </section>
+
+        <!-- 3.3 robots.txt -->
+        <section class="kb-technique">
+            <h3>3.3 robots.txt</h3>
+            <p>
+                Het bestand <code>/robots.txt</code> vertelt zoekmachines welke pagina's ze
+                <strong>niet</strong> mogen indexeren. Ironisch genoeg is dit voor pentesters een
+                goudmijn — het wijst precies naar de pagina's die de eigenaar wil verbergen.
+            </p>
+            <div class="kb-code">
+                <div class="kb-code__title">Voorbeeld robots.txt</div>
+                <pre><code>User-agent: *
+Disallow: /admin/
+Disallow: /backup/
+Disallow: /config/
+Disallow: /api/internal/
+Sitemap: https://example.com/sitemap.xml</code></pre>
+            </div>
+            <p>
+                Elke <code>Disallow</code> regel is een hint: <code>/admin/</code> vertelt dat er een
+                admin panel is, <code>/backup/</code> suggereert dat er backup bestanden staan, etc.
+            </p>
+        </section>
+
+        <!-- 3.4 HTML Comments -->
+        <section class="kb-technique">
+            <h3>3.4 HTML Comments</h3>
+            <p>
+                Developers laten soms comments achter in de broncode. Deze kunnen gevoelige
+                informatie bevatten: wachtwoorden, TODO's, versienummers, interne URLs, of zelfs
+                API keys.
+            </p>
+            <div class="kb-code">
+                <div class="kb-code__title">Voorbeelden van gevaarlijke comments</div>
+                <pre><code>&lt;!-- TODO: remove before production --&gt;
+&lt;!-- admin password: Welcome123! --&gt;
+&lt;!-- API endpoint: /api/v2/internal/users --&gt;
+&lt;!-- Key1: {b5a8e3f7d2} --&gt;
+&lt;!-- Debug mode enabled --&gt;</code></pre>
+            </div>
+            <div class="kb-info-box">
+                <div class="kb-info-box__title">🔧 Comments vinden</div>
+                <p>
+                    <strong>CTRL + U</strong> (View Source) of <strong>CTRL + Shift + I</strong> (DevTools)
+                    → gebruik <strong>CTRL + F</strong> en zoek op <code>&lt;!--</code> of op keywords
+                    als <code>key</code>, <code>password</code>, <code>todo</code>.
+                </p>
+            </div>
+        </section>
+
+        <!-- 3.5 JavaScript Files -->
+        <section class="kb-technique">
+            <h3>3.5 JavaScript Bestanden</h3>
+            <p>
+                JavaScript bestanden worden altijd naar de client gestuurd en zijn dus volledig leesbaar.
+                Developers verbergen soms API keys, tokens, of interne endpoints in hun JS code.
+            </p>
+            <div class="kb-code">
+                <div class="kb-code__title">Voorbeeld: secret in JS bestand</div>
+                <pre><code>// script.js
+const API_KEY = "sk-live-abc123def456";
+const ADMIN_ENDPOINT = "/api/admin/users";
+
+function init() {
+    console.log("Debug mode active");
+    /* Key2: {2f6d9c1e0a} */
+}</code></pre>
+            </div>
+            <p>
+                Controleer de <strong>Network tab</strong> voor alle geladen <code>.js</code> bestanden.
+                Open ze en zoek op termen als <code>key</code>, <code>secret</code>, <code>token</code>,
+                <code>password</code>, <code>api</code>.
+            </p>
+        </section>
+
+        <!-- 3.6 Security Headers -->
+        <section class="kb-technique">
+            <h3>3.6 Security Headers</h3>
+            <p>
+                Naast headers die informatie lekken, zijn er headers die er juist moeten zijn
+                voor de veiligheid. Als deze ontbreken, is de site kwetsbaar:
+            </p>
+            <div class="kb-table-wrapper">
+                <table class="kb-table">
+                    <thead>
+                        <tr>
+                            <th>Header</th>
+                            <th>Beschermt tegen</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><code>Content-Security-Policy</code></td>
+                            <td>XSS en data-injectie aanvallen</td>
+                        </tr>
+                        <tr>
+                            <td><code>Strict-Transport-Security</code></td>
+                            <td>Downgrade attacks (HTTPS → HTTP)</td>
+                        </tr>
+                        <tr>
+                            <td><code>X-Frame-Options</code></td>
+                            <td>Clickjacking (website laden in iframe)</td>
+                        </tr>
+                        <tr>
+                            <td><code>X-Content-Type-Options</code></td>
+                            <td>MIME-type sniffing</td>
+                        </tr>
+                        <tr>
+                            <td><code>Referrer-Policy</code></td>
+                            <td>Lekken van URL-informatie naar andere sites</td>
+                        </tr>
+                        <tr>
+                            <td><code>Permissions-Policy</code></td>
+                            <td>Ongewenst gebruik van camera, microfoon, etc.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- 3.7 Error Pages -->
+        <section class="kb-technique">
+            <h3>3.7 Error Page Fingerprinting</h3>
+            <p>
+                Standaard error pagina's verraden vaak welke software draait. Als je een URL opvraagt
+                die niet bestaat, toont de server een 404 pagina. De stijl en inhoud van deze pagina
+                verschilt per technologie.
+            </p>
+            <div class="kb-code">
+                <div class="kb-code__title">Voorbeeld: Express.js 404</div>
+                <pre><code>Cannot GET /nonexistent-page</code></pre>
+            </div>
+            <div class="kb-code">
+                <div class="kb-code__title">Voorbeeld: Apache 404</div>
+                <pre><code>Not Found
+The requested URL was not found on this server.
+Apache/2.4.49 (Ubuntu) Server at example.com Port 80</code></pre>
+            </div>
+            <p>
+                Daarnaast test je of gevoelige paden toegankelijk zijn:
+                <code>/.env</code>, <code>/.git/config</code>, <code>/admin</code>,
+                <code>/server-status</code>. Als deze een 200 status teruggeven, heb je
+                een serieuze finding.
+            </p>
+        </section>
+
+        <!-- 3.8 sitemap.xml -->
+        <section class="kb-technique">
+            <h3>3.8 sitemap.xml</h3>
+            <p>
+                Net als robots.txt is <code>/sitemap.xml</code> bedoeld voor zoekmachines,
+                maar het onthult de volledige URL-structuur van een website. Dit geeft je een
+                overzicht van alle endpoints die je kunt testen.
+            </p>
+        </section>
+
+        <!-- 3.9 Meta Tags -->
+        <section class="kb-technique">
+            <h3>3.9 Meta Tags</h3>
+            <p>
+                HTML <code>&lt;meta&gt;</code> tags bevatten soms een <code>generator</code>
+                attribuut dat het CMS of framework verraadt:
+            </p>
+            <div class="kb-code">
+                <div class="kb-code__title">Voorbeeld</div>
+                <pre><code>&lt;meta name="generator" content="WordPress 6.4.2"&gt;
+&lt;meta name="generator" content="Drupal 10"&gt;
+&lt;meta name="generator" content="Joomla! 4.3"&gt;</code></pre>
+            </div>
+        </section>
+
+        <!-- 3.10 Technology Detection -->
+        <section class="kb-technique">
+            <h3>3.10 Technologie Detectie</h3>
+            <p>
+                Door de HTML broncode te analyseren kun je herkennen welke frameworks en libraries
+                gebruikt worden. Elk framework laat specifieke sporen achter:
+            </p>
+            <div class="kb-table-wrapper">
+                <table class="kb-table">
+                    <thead>
+                        <tr>
+                            <th>Patroon in HTML</th>
+                            <th>Technologie</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><code>wp-content/</code>, <code>wp-includes/</code></td><td>WordPress</td></tr>
+                        <tr><td><code>__next</code>, <code>_next/static</code></td><td>Next.js</td></tr>
+                        <tr><td><code>ng-version</code></td><td>Angular</td></tr>
+                        <tr><td><code>data-reactroot</code></td><td>React</td></tr>
+                        <tr><td><code>cdn.jsdelivr.net/npm/bootstrap</code></td><td>Bootstrap</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </article>
+
+    <!-- 4. Tools -->
+    <article class="kb-article" id="tools">
+        <h2>4. Tools & Commando's</h2>
+
+        <div class="kb-code">
+            <div class="kb-code__title">curl — HTTP headers opvragen</div>
+            <pre><code># Alleen headers (HEAD request)
+curl -I https://example.com
+
+# Volledige response met headers
+curl -v https://example.com
+
+# Specifieke header bekijken
+curl -s -I https://example.com | grep -i "server"</code></pre>
+        </div>
+
+        <div class="kb-code">
+            <div class="kb-code__title">Python requests — custom script</div>
+            <pre><code>import requests
+
+url = "https://example.com"
+resp = requests.get(url)
+
+# Headers printen
+for header, value in resp.headers.items():
+    print(f"{header}: {value}")
+
+# Cookies printen
+for cookie in resp.cookies:
+    print(f"Cookie: {cookie.name} = {cookie.value}")</code></pre>
+        </div>
+
+        <div class="kb-code">
+            <div class="kb-code__title">Browser DevTools</div>
+            <pre><code>F12 of CTRL + Shift + I    → DevTools openen
+CTRL + U                   → View page source
+Network tab                → HTTP requests/responses bekijken
+Application tab → Cookies  → Cookies inspecteren
+Console → document.cookie  → Cookies via JS (niet HttpOnly)</code></pre>
+        </div>
+    </article>
+
+    <!-- 5. Prevention -->
+    <article class="kb-article" id="prevention">
+        <h2>5. Preventie</h2>
+        <p>Als developer kun je fingerprinting moeilijker maken:</p>
+
+        <div class="kb-prevention-list">
+            <div class="kb-prevention-item">
+                <div class="kb-prevention-item__title">Server headers verbergen</div>
+                <p>
+                    Configureer je webserver om de <code>Server</code> en <code>X-Powered-By</code>
+                    headers te verwijderen of te wijzigen.
+                </p>
+                <div class="kb-code">
+                    <div class="kb-code__title">Nginx voorbeeld</div>
+                    <pre><code>server_tokens off;
+proxy_hide_header X-Powered-By;</code></pre>
+                </div>
+            </div>
+
+            <div class="kb-prevention-item">
+                <div class="kb-prevention-item__title">Security headers toevoegen</div>
+                <p>Voeg alle aanbevolen security headers toe aan je responses.</p>
+            </div>
+
+            <div class="kb-prevention-item">
+                <div class="kb-prevention-item__title">Comments verwijderen in productie</div>
+                <p>
+                    Gebruik een build tool (Webpack, Vite) dat automatisch comments uit HTML en JS
+                    verwijdert voor productie.
+                </p>
+            </div>
+
+            <div class="kb-prevention-item">
+                <div class="kb-prevention-item__title">Secure cookie flags zetten</div>
+                <p>
+                    Zorg dat alle cookies de <code>Secure</code>, <code>HttpOnly</code>, en
+                    <code>SameSite</code> flags hebben.
+                </p>
+            </div>
+
+            <div class="kb-prevention-item">
+                <div class="kb-prevention-item__title">Custom error pagina's</div>
+                <p>
+                    Maak eigen 404/500 pagina's die geen informatie over de server onthullen.
+                </p>
+            </div>
+
+            <div class="kb-prevention-item">
+                <div class="kb-prevention-item__title">Geen secrets in client-side code</div>
+                <p>
+                    API keys en tokens horen in environment variables op de server, nooit in
+                    JavaScript bestanden.
+                </p>
+            </div>
+        </div>
+    </article>
+
+    <!-- 6. Practice -->
+    <article class="kb-article" id="practice">
+        <h2>6. Oefenen</h2>
+        <p>
+            Ga naar de <a href="/scan">Scanner</a> pagina en voer een URL in om fingerprinting
+            in actie te zien. De scanner voert automatisch alle bovenstaande checks uit en toont
+            de resultaten met risico-niveaus.
+        </p>
+        <div class="kb-info-box">
+            <div class="kb-info-box__title">⚠️ Belangrijk</div>
+            <p>
+                Scan alleen websites waar je <strong>toestemming</strong> voor hebt. Voor oefenen
+                gebruik je best lokale lab-omgevingen zoals <strong>OWASP Juice Shop</strong>,
+                <strong>WebGoat</strong>, of de custom Docker containers uit de labs.
+            </p>
+        </div>
+    </article>
+</section>
+{% endblock %}

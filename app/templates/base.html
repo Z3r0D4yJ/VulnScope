@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}VulnScope{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/regular/style.css" />
+    <link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/bold/style.css" />
+    <link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/fill/style.css" />
+    {% block head %}{% endblock %}
+</head>
+<body>
+    <nav class="nav">
+        <div class="nav__inner">
+            <a href="/" class="nav__logo">
+                <i class="ph-bold ph-shield-checkered nav__logo-icon"></i>
+                <span class="nav__logo-text">VulnScope</span>
+            </a>
+            <div class="nav__links">
+                <a href="/" class="nav__link {% if request.endpoint == 'main.index' %}nav__link--active{% endif %}"><i class="ph ph-squares-four"></i> Dashboard</a>
+                <a href="/scan" class="nav__link {% if request.endpoint == 'main.scan_page' %}nav__link--active{% endif %}"><i class="ph ph-radar"></i> Scanner</a>
+                <a href="/knowledge" class="nav__link {% if 'knowledge' in request.endpoint %}nav__link--active{% endif %}"><i class="ph ph-book-open-text"></i> Knowledge Base</a>
+                <a href="/logs" class="nav__link {% if request.endpoint == 'main.logs_page' %}nav__link--active{% endif %}"><i class="ph ph-terminal-window"></i> Live Logs</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="main">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="footer">
+        <p>VulnScope — Web Pentesting Learning Platform &middot; Educational purposes only</p>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

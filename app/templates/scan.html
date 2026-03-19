@@ -1,0 +1,308 @@
+{% extends "base.html" %}
+{% block title %}VulnScope — Scanner{% endblock %}
+
+{% block content %}
+<section class="scan-section">
+    <h1 class="page-title">Vulnerability Scanner</h1>
+    <p class="page-subtitle">Voer een URL in om de website te analyseren op mogelijke kwetsbaarheden.</p>
+
+    <div class="scan-form">
+        <div class="scan-input-group">
+            <span class="scan-input-prefix">https://</span>
+            <input type="text" id="target-url" class="scan-input"
+                   placeholder="example.com" autocomplete="off">
+        </div>
+        <div class="scan-options">
+            <label class="scan-option">
+                <input type="checkbox" id="check-fingerprint" checked>
+                <span class="scan-option__label">Fingerprinting</span>
+                <span class="scan-option__badge scan-option__badge--active">actief</span>
+            </label>
+            <label class="scan-option">
+                <input type="checkbox" id="check-bac" checked>
+                <span class="scan-option__label">Broken Access Control</span>
+                <span class="scan-option__badge scan-option__badge--active">actief</span>
+            </label>
+            <label class="scan-option">
+                <input type="checkbox" id="check-auth" checked>
+                <span class="scan-option__label">Broken Authentication</span>
+                <span class="scan-option__badge scan-option__badge--active">actief</span>
+            </label>
+            <label class="scan-option">
+                <input type="checkbox" id="check-crawl">
+                <span class="scan-option__label">Endpoint Crawler</span>
+                <span class="scan-option__badge scan-option__badge--active">actief</span>
+            </label>
+            <label class="scan-option">
+                <input type="checkbox" disabled>
+                <span class="scan-option__label">XSS</span>
+                <span class="scan-option__badge">binnenkort</span>
+            </label>
+            <label class="scan-option">
+                <input type="checkbox" disabled>
+                <span class="scan-option__label">SQLi</span>
+                <span class="scan-option__badge">binnenkort</span>
+            </label>
+            <label class="scan-option">
+                <input type="checkbox" disabled>
+                <span class="scan-option__label">LFI</span>
+                <span class="scan-option__badge">binnenkort</span>
+            </label>
+        </div>
+        <button id="start-scan" class="btn btn--primary btn--large" onclick="startScan()">
+            Scan starten
+        </button>
+    </div>
+
+
+    <!-- Auth panel (collapsed by default) -->
+    <div class="auth-panel" id="auth-panel">
+        <button class="auth-panel__toggle" onclick="toggleAuthPanel()" id="auth-toggle-btn">
+            <i class="ph-bold ph-lock-open" id="auth-toggle-icon"></i>
+            <span id="auth-toggle-label">Authenticatie instellen</span>
+            <i class="ph ph-caret-down" id="auth-caret"></i>
+        </button>
+        <div class="auth-panel__body hidden" id="auth-panel-body">
+
+            <!-- Tab bar -->
+            <div class="auth-tabs">
+                <button class="auth-tab auth-tab--active" onclick="switchAuthTab('cookies')" id="tab-cookies">
+                    <i class="ph-bold ph-cookie"></i> Cookies / Token
+                </button>
+                <button class="auth-tab" onclick="switchAuthTab('login')" id="tab-login">
+                    <i class="ph-bold ph-sign-in"></i> Auto-login
+                </button>
+            </div>
+
+            <!-- Tab: Cookies -->
+            <div id="auth-body-cookies" class="auth-tab-body">
+                <p class="auth-hint">
+                    Kopieer uit browser DevTools → Application → Cookies, of Network → Request Headers.
+                </p>
+                <label class="auth-field-label">Cookie header <span class="auth-hint-inline">(bijv. session=abc; csrftoken=xyz)</span></label>
+                <textarea id="auth-cookies" class="auth-textarea" rows="2"
+                    placeholder="session=abc123; other_cookie=value"></textarea>
+
+                <label class="auth-field-label" style="margin-top:10px;">Authorization header <span class="auth-hint-inline">(optioneel)</span></label>
+                <input id="auth-header" class="auth-input" type="text"
+                    placeholder="Bearer eyJhbGciOiJIUzI1NiJ9...">
+            </div>
+
+            <!-- Tab: Auto-login -->
+            <div id="auth-body-login" class="auth-tab-body hidden">
+                <p class="auth-hint">
+                    Scanner logt automatisch in en bewaart de sessie voor alle requests.
+                </p>
+                <label class="auth-field-label">Login URL</label>
+                <input id="auth-login-url" class="auth-input" type="text"
+                    placeholder="http://example.com/login">
+
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;">
+                    <div>
+                        <label class="auth-field-label">Gebruikersnaam</label>
+                        <input id="auth-username" class="auth-input" type="text" placeholder="admin">
+                    </div>
+                    <div>
+                        <label class="auth-field-label">Wachtwoord</label>
+                        <input id="auth-password" class="auth-input" type="password" placeholder="••••••••">
+                    </div>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;">
+                    <div>
+                        <label class="auth-field-label">Gebruikersnaam veldnaam <span class="auth-hint-inline">(default: username)</span></label>
+                        <input id="auth-username-field" class="auth-input" type="text" placeholder="username">
+                    </div>
+                    <div>
+                        <label class="auth-field-label">Wachtwoord veldnaam <span class="auth-hint-inline">(default: password)</span></label>
+                        <input id="auth-password-field" class="auth-input" type="text" placeholder="password">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Test button + status -->
+            <div style="display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap;">
+                <button class="btn btn--ghost" onclick="testAuth()" id="auth-test-btn">
+                    <i class="ph-bold ph-flask"></i> Authenticatie testen
+                </button>
+                <span id="auth-test-result" style="font-size:0.82rem;"></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Live log terminal (hidden until scan starts) -->
+    <div id="log-terminal" class="log-terminal hidden" style="margin-top:28px;">
+        <div class="log-terminal__toolbar">
+            <div class="log-terminal__dots">
+                <span class="log-terminal__dot log-terminal__dot--red"></span>
+                <span class="log-terminal__dot log-terminal__dot--yellow"></span>
+                <span class="log-terminal__dot log-terminal__dot--green" id="log-dot-green"></span>
+            </div>
+            <span class="log-terminal__title" id="log-terminal-title">vulnscope — scanner</span>
+            <div class="log-terminal__stats" id="log-stats"></div>
+        </div>
+        <div class="log-terminal__body" id="log-body"></div>
+    </div>
+
+    <!-- Results container (shown after scan finishes) -->
+    <div id="scan-results" class="results hidden"></div>
+</section>
+
+<style>
+.log-terminal {
+    background: #080c14;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+}
+.log-terminal__toolbar {
+    background: #111827;
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    user-select: none;
+}
+.log-terminal__dots { display: flex; gap: 6px; }
+.log-terminal__dot  { width: 12px; height: 12px; border-radius: 50%; }
+.log-terminal__dot--red    { background: #ef4444; }
+.log-terminal__dot--yellow { background: #f59e0b; }
+.log-terminal__dot--green  { background: #374151; transition: background .3s; }
+.log-terminal__dot--green.active { background: #22c55e; animation: pulse-green 1.4s infinite; }
+@keyframes pulse-green {
+    0%,100% { box-shadow: 0 0 0 0 rgba(34,197,94,.5); }
+    50%      { box-shadow: 0 0 0 5px rgba(34,197,94,0); }
+}
+.log-terminal__title {
+    flex: 1; text-align: center;
+    color: var(--text-muted); font-size: 0.75rem;
+}
+.log-terminal__stats {
+    font-size: 0.72rem; color: var(--text-muted);
+    display: flex; gap: 10px;
+}
+.log-terminal__body {
+    padding: 14px 16px;
+    height: 320px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+.log-terminal__body::-webkit-scrollbar { width: 5px; }
+.log-terminal__body::-webkit-scrollbar-track { background: transparent; }
+.log-terminal__body::-webkit-scrollbar-thumb { background: var(--border-light); border-radius: 3px; }
+
+/* Log lines */
+.log-line {
+    display: flex; gap: 8px; align-items: baseline;
+    line-height: 1.55; animation: fadeSlideIn .1s ease;
+}
+@keyframes fadeSlideIn {
+    from { opacity: 0; transform: translateY(3px); }
+    to   { opacity: 1; transform: none; }
+}
+.log-line__ts   { color: #1e293b; font-size: .67rem; white-space: nowrap; flex-shrink: 0; }
+.log-line__icon { flex-shrink: 0; width: 12px; text-align: center; font-size: .8rem; }
+.log-line__check {
+    color: #2d3a4f; font-size: .7rem; white-space: nowrap;
+    flex-shrink: 0; min-width: 110px;
+}
+.log-line__msg  { color: #64748b; word-break: break-all; }
+
+.log-line--header .log-line__msg  { color: var(--accent); font-weight: 600; }
+.log-line--header .log-line__icon { color: var(--accent); }
+.log-line--info   .log-line__icon { color: #2d3a4f; }
+.log-line--found  .log-line__msg  { color: #f97316; font-weight: 500; }
+.log-line--found  .log-line__icon { color: #f97316; }
+.log-line--found.risk-high .log-line__msg  { color: #ef4444; }
+.log-line--found.risk-high .log-line__icon { color: #ef4444; }
+.log-line--found.risk-medium .log-line__msg  { color: #f97316; }
+.log-line--found.risk-low  .log-line__msg  { color: #eab308; }
+.log-line--found.risk-low  .log-line__icon { color: #eab308; }
+.log-line--warn  .log-line__msg  { color: #eab308; }
+.log-line--warn  .log-line__icon { color: #eab308; }
+.log-line--error .log-line__msg  { color: #ef4444; }
+.log-line--error .log-line__icon { color: #ef4444; }
+.log-line--done  .log-line__msg  { color: #22c55e; }
+.log-line--done  .log-line__icon { color: #22c55e; }
+.log-line--finish .log-line__msg { color: var(--accent); font-weight: 600; }
+.log-risk {
+    font-size: .63rem; padding: 1px 5px; border-radius: 3px;
+    font-weight: 700; flex-shrink: 0; text-transform: uppercase;
+}
+.log-risk--high   { background: rgba(239,68,68,.18);  color: #ef4444; }
+.log-risk--medium { background: rgba(249,115,22,.18); color: #f97316; }
+.log-risk--low    { background: rgba(234,179,8,.18);  color: #eab308; }
+
+.auth-panel {
+    margin-top: 16px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--bg-card);
+}
+.auth-panel__toggle {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    cursor: pointer;
+    text-align: left;
+    transition: color .2s;
+}
+.auth-panel__toggle:hover { color: var(--text-primary); }
+.auth-panel__toggle i:first-child { color: var(--accent); font-size: 1rem; }
+#auth-caret { margin-left: auto; transition: transform .2s; }
+#auth-caret.open { transform: rotate(180deg); }
+.auth-panel__body { padding: 0 16px 16px; }
+.auth-tabs { display: flex; gap: 4px; margin-bottom: 14px; border-bottom: 1px solid var(--border); padding-bottom: 0; }
+.auth-tab {
+    padding: 8px 14px;
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+    cursor: pointer;
+    display: flex; align-items: center; gap: 6px;
+    margin-bottom: -1px;
+    transition: color .15s;
+}
+.auth-tab:hover { color: var(--text-primary); }
+.auth-tab--active { color: var(--accent); border-bottom-color: var(--accent); }
+.auth-tab-body { }
+.auth-hint { font-size: 0.78rem; color: var(--text-muted); margin: 0 0 10px; }
+.auth-hint-inline { font-size: 0.72rem; color: var(--text-muted); }
+.auth-field-label { display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 4px; }
+.auth-textarea, .auth-input {
+    width: 100%;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text-primary);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+    padding: 8px 10px;
+    box-sizing: border-box;
+    resize: vertical;
+    outline: none;
+    transition: border-color .2s;
+}
+.auth-textarea:focus, .auth-input:focus { border-color: var(--accent); }
+.auth-panel--active .auth-panel__toggle { color: var(--accent); }
+
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/scanner.js') }}"></script>
+{% endblock %}

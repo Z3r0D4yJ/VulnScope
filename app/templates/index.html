@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+
+{% block title %}VulnScope — Dashboard{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <div class="hero__badge">Web Pentesting Fundamentals</div>
+    <h1 class="hero__title">
+        Scan. Learn. <span class="hero__title--accent">Secure.</span>
+    </h1>
+    <p class="hero__subtitle">
+        Een vulnerability scanner en kennisbank in één platform.
+        Analyseer websites op beveiligingsproblemen en leer hoe ze werken.
+    </p>
+    <div class="hero__actions">
+        <a href="/scan" class="btn btn--primary">Start een scan</a>
+        <a href="/knowledge" class="btn btn--ghost">Knowledge Base</a>
+    </div>
+</section>
+
+<section class="features">
+    <div class="feature-card">
+        <div class="feature-card__icon"><i class="ph-bold ph-magnifying-glass"></i></div>
+        <h3 class="feature-card__title">Automatische Scanning</h3>
+        <p class="feature-card__text">
+            Voer een URL in en het platform test automatisch op bekende vulnerabilities
+            zoals XSS, SQL Injection, LFI en meer.
+        </p>
+    </div>
+    <div class="feature-card">
+        <div class="feature-card__icon"><i class="ph-bold ph-graduation-cap"></i></div>
+        <h3 class="feature-card__title">Educatieve Uitleg</h3>
+        <p class="feature-card__text">
+            Per gevonden vulnerability krijg je uitleg: hoe de aanval werkt,
+            hoe je hem herkent, en hoe je hem voorkomt.
+        </p>
+    </div>
+    <div class="feature-card">
+        <div class="feature-card__icon"><i class="ph-bold ph-chart-bar"></i></div>
+        <h3 class="feature-card__title">Overzichtelijke Resultaten</h3>
+        <p class="feature-card__text">
+            Alle resultaten in een dashboard met risico-niveaus,
+            details per finding, en links naar de kennisbank.
+        </p>
+    </div>
+</section>
+
+<section class="modules-section">
+    <h2 class="section-title">Scanner Modules</h2>
+    <div class="module-grid">
+        <div class="module-card module-card--active">
+            <div class="module-card__status">● Actief</div>
+            <h4><i class="ph ph-fingerprint"></i> Fingerprinting</h4>
+            <p>HTTP headers, cookies, robots.txt, technologie detectie, security headers</p>
+        </div>
+        <div class="module-card module-card--active">
+            <div class="module-card__status">● Actief</div>
+            <h4><i class="ph ph-lock-key-open"></i> Broken Access Control</h4>
+            <p>IDOR, parameter manipulatie, forced browsing, CORS, sensitive files</p>
+        </div>
+        <div class="module-card module-card--active">
+            <div class="module-card__status">● Actief</div>
+            <h4><i class="ph ph-key"></i> Broken Authentication</h4>
+            <p>Login brute force, default credentials, username enumeration, session security</p>
+        </div>
+        <div class="module-card module-card--soon">
+            <div class="module-card__status">○ Binnenkort</div>
+            <h4><i class="ph ph-code"></i> XSS Scanner</h4>
+            <p>Cross-Site Scripting detectie via reflected en stored payloads</p>
+        </div>
+        <div class="module-card module-card--soon">
+            <div class="module-card__status">○ Binnenkort</div>
+            <h4><i class="ph ph-database"></i> SQL Injection</h4>
+            <p>Database query manipulatie via input parameters</p>
+        </div>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,423 @@
+{% extends "base.html" %}
+{% block title %}VulnScope — Live Logs{% endblock %}
+
+{% block content %}
+<section class="scan-section">
+    <h1 class="page-title">Live Scan Logs</h1>
+    <p class="page-subtitle">Start een scan en bekijk in real-time wat er gevonden wordt.</p>
+
+    <div class="scan-form" style="margin-bottom: 24px;">
+        <div class="scan-input-group">
+            <span class="scan-input-prefix">https://</span>
+            <input type="text" id="log-url" class="scan-input" placeholder="example.com" autocomplete="off">
+        </div>
+        <div class="scan-options">
+            <label class="scan-option">
+                <input type="checkbox" id="lmod-fingerprint" checked>
+                <span class="scan-option__label">Fingerprinting</span>
+            </label>
+            <label class="scan-option">
+                <input type="checkbox" id="lmod-bac" checked>
+                <span class="scan-option__label">Broken Access Control</span>
+            </label>
+            <label class="scan-option">
+                <input type="checkbox" id="lmod-auth" checked>
+                <span class="scan-option__label">Broken Authentication</span>
+            </label>
+            <label class="scan-option">
+                <input type="checkbox" id="lmod-crawl">
+                <span class="scan-option__label">Endpoint Crawler</span>
+            </label>
+        </div>
+        <div style="display:flex;gap:12px;align-items:center;">
+            <button id="log-start-btn" class="btn btn--primary btn--large" onclick="startLoggedScan()">
+                Scan starten
+            </button>
+            <button id="log-clear-btn" class="btn btn--ghost" onclick="clearLog()">
+                <i class="ph-bold ph-trash"></i> Wissen
+            </button>
+            <label class="scan-option" style="margin:0;">
+                <input type="checkbox" id="log-autoscroll" checked>
+                <span class="scan-option__label" style="font-size:0.82rem;">Auto-scroll</span>
+            </label>
+        </div>
+    </div>
+
+    <!-- Terminal -->
+    <div class="log-terminal" id="log-terminal">
+        <div class="log-terminal__toolbar">
+            <div class="log-terminal__dots">
+                <span class="log-terminal__dot log-terminal__dot--red"></span>
+                <span class="log-terminal__dot log-terminal__dot--yellow"></span>
+                <span class="log-terminal__dot log-terminal__dot--green"></span>
+            </div>
+            <span class="log-terminal__title" id="log-terminal-title">vulnscope — log viewer</span>
+            <div class="log-terminal__stats" id="log-stats"></div>
+        </div>
+        <div class="log-terminal__body" id="log-body">
+            <div class="log-line log-line--muted">
+                <span class="log-line__prefix">~</span>
+                <span class="log-line__msg">Wacht op scan…</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Summary (shown after scan) -->
+    <div id="log-summary" class="hidden" style="margin-top:24px;"></div>
+</section>
+
+<style>
+/* ── Terminal ── */
+.log-terminal {
+    background: #080c14;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+}
+.log-terminal__toolbar {
+    background: #111827;
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.log-terminal__dots { display:flex; gap:6px; }
+.log-terminal__dot {
+    width: 12px; height: 12px; border-radius: 50%;
+}
+.log-terminal__dot--red    { background: #ef4444; }
+.log-terminal__dot--yellow { background: #f59e0b; }
+.log-terminal__dot--green  { background: #22c55e; }
+.log-terminal__title {
+    flex: 1;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+}
+.log-terminal__stats {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    display: flex;
+    gap: 10px;
+}
+.log-terminal__body {
+    padding: 16px;
+    height: 540px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+/* ── Log lines ── */
+.log-line {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    line-height: 1.6;
+    animation: fadeIn 0.12s ease;
+}
+@keyframes fadeIn { from { opacity:0; transform: translateY(2px); } to { opacity:1; transform:none; } }
+
+.log-line__ts {
+    color: #2d3a4f;
+    font-size: 0.68rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+    padding-top: 1px;
+}
+.log-line__prefix {
+    flex-shrink: 0;
+    width: 14px;
+    text-align: center;
+}
+.log-line__check {
+    color: #4a5568;
+    font-size: 0.72rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+    min-width: 120px;
+}
+.log-line__msg { color: #94a3b8; word-break: break-all; }
+
+/* Levels */
+.log-line--header .log-line__msg  { color: var(--accent); font-weight: 600; }
+.log-line--header .log-line__prefix { color: var(--accent); }
+.log-line--info   .log-line__prefix { color: #4a5568; }
+.log-line--found  .log-line__msg   { color: #f97316; font-weight: 500; }
+.log-line--found  .log-line__prefix { color: #f97316; }
+.log-line--found.risk-high .log-line__msg  { color: #ef4444; }
+.log-line--found.risk-high .log-line__prefix { color: #ef4444; }
+.log-line--found.risk-low .log-line__msg   { color: #eab308; }
+.log-line--found.risk-low .log-line__prefix { color: #eab308; }
+.log-line--warn   .log-line__msg   { color: #eab308; }
+.log-line--warn   .log-line__prefix { color: #eab308; }
+.log-line--error  .log-line__msg   { color: #ef4444; }
+.log-line--error  .log-line__prefix { color: #ef4444; }
+.log-line--done   .log-line__msg   { color: #22c55e; }
+.log-line--done   .log-line__prefix { color: #22c55e; }
+.log-line--finish .log-line__msg   { color: var(--accent); font-weight: 600; }
+.log-line--muted  .log-line__msg   { color: #2d3a4f; }
+.log-line--muted  .log-line__prefix { color: #2d3a4f; }
+
+/* Risk badges */
+.log-risk {
+    font-size: 0.65rem;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-weight: 700;
+    flex-shrink: 0;
+    text-transform: uppercase;
+}
+.log-risk--high   { background: rgba(239,68,68,0.2);   color: #ef4444; }
+.log-risk--medium { background: rgba(249,115,22,0.2);  color: #f97316; }
+.log-risk--low    { background: rgba(234,179,8,0.2);   color: #eab308; }
+.log-risk--info   { background: rgba(74,85,104,0.2);   color: #4a5568; }
+
+/* Scrollbar */
+.log-terminal__body::-webkit-scrollbar { width: 6px; }
+.log-terminal__body::-webkit-scrollbar-track { background: transparent; }
+.log-terminal__body::-webkit-scrollbar-thumb { background: var(--border-light); border-radius:3px; }
+
+/* Summary */
+.log-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+}
+.log-summary-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    text-align: center;
+}
+.log-summary-card__num {
+    font-size: 2rem;
+    font-weight: 700;
+    font-family: 'JetBrains Mono', monospace;
+}
+.log-summary-card__label { font-size: 0.78rem; color: var(--text-muted); margin-top: 4px; }
+.num-high   { color: #ef4444; }
+.num-medium { color: #f97316; }
+.num-low    { color: #eab308; }
+.num-found  { color: var(--accent); }
+</style>
+
+<script>
+let evtSource = null;
+let scanId    = null;
+let stats     = { high: 0, medium: 0, low: 0, found: 0, total: 0 };
+
+const LEVEL_ICONS = {
+    header: "❯❯",
+    info:   "·",
+    found:  "▶",
+    warn:   "⚠",
+    error:  "✖",
+    done:   "✔",
+    finish: "★",
+};
+
+function fmtTs(ms) {
+    const d = new Date(ms);
+    return d.toTimeString().slice(0, 8) + "." + String(d.getMilliseconds()).padStart(3,"0");
+}
+
+function appendLine(event) {
+    const body = document.getElementById("log-body");
+
+    // Remove "waiting" placeholder if present
+    const placeholder = body.querySelector(".log-line--muted");
+    if (placeholder) placeholder.remove();
+
+    const riskClass = event.risk ? `risk-${event.risk}` : "";
+    const div = document.createElement("div");
+    div.className = `log-line log-line--${event.level} ${riskClass}`;
+
+    const icon = LEVEL_ICONS[event.level] || "·";
+    const checkLabel = event.check ? `<span class="log-line__check">[${event.check}]</span>` : "";
+    const riskBadge  = event.risk  ? `<span class="log-risk log-risk--${event.risk}">${event.risk}</span>` : "";
+
+    div.innerHTML = `
+        <span class="log-line__ts">${fmtTs(event.ts)}</span>
+        <span class="log-line__prefix">${icon}</span>
+        ${checkLabel}
+        <span class="log-line__msg">${escHtml(event.message)}</span>
+        ${riskBadge}
+    `;
+    body.appendChild(div);
+
+    if (document.getElementById("log-autoscroll").checked) {
+        body.scrollTop = body.scrollHeight;
+    }
+}
+
+function updateStats() {
+    document.getElementById("log-stats").innerHTML = `
+        <span style="color:#ef4444;">H:${stats.high}</span>
+        <span style="color:#f97316;">M:${stats.medium}</span>
+        <span style="color:#eab308;">L:${stats.low}</span>
+        <span style="color:var(--accent);">Findings:${stats.found}</span>
+        <span>Events:${stats.total}</span>
+    `;
+}
+
+async function startLoggedScan() {
+    let url = document.getElementById("log-url").value.trim();
+    if (!url) { document.getElementById("log-url").focus(); return; }
+    if (!url.startsWith("http://") && !url.startsWith("https://")) url = "http://" + url;
+
+    const modules = ["fingerprint","bac","auth","crawl"].filter(m =>
+        document.getElementById(`lmod-${m}`)?.checked
+    );
+    if (!modules.length) { alert("Selecteer minstens één module."); return; }
+
+    // Stop any previous stream
+    if (evtSource) { evtSource.close(); evtSource = null; }
+
+    // Reset UI
+    clearLog(false);
+    stats = { high: 0, medium: 0, low: 0, found: 0, total: 0 };
+    updateStats();
+    document.getElementById("log-summary").classList.add("hidden");
+    document.getElementById("log-start-btn").disabled = true;
+    document.getElementById("log-start-btn").textContent = "Bezig…";
+    document.getElementById("log-terminal-title").textContent = `vulnscope — ${url}`;
+
+    // Start scan
+    const resp = await fetch("/api/scan/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url, modules }),
+    });
+    const { scan_id } = await resp.json();
+    scanId = scan_id;
+
+    // Open SSE stream
+    evtSource = new EventSource(`/api/scan/stream/${scan_id}`);
+    evtSource.onmessage = (e) => {
+        const event = JSON.parse(e.data);
+        stats.total++;
+        if (event.level === "found") {
+            stats.found++;
+            if (event.risk === "high")   stats.high++;
+            if (event.risk === "medium") stats.medium++;
+            if (event.risk === "low")    stats.low++;
+        }
+        appendLine(event);
+        updateStats();
+
+        if (event.level === "finish") {
+            evtSource.close();
+            evtSource = null;
+            document.getElementById("log-start-btn").disabled = false;
+            document.getElementById("log-start-btn").textContent = "Scan starten";
+            pollResult(scan_id);
+        }
+    };
+    evtSource.onerror = () => {
+        appendLine({ ts: Date.now(), level: "error", check: "sse", message: "Verbinding verbroken." });
+        evtSource.close();
+        evtSource = null;
+        document.getElementById("log-start-btn").disabled = false;
+        document.getElementById("log-start-btn").textContent = "Scan starten";
+    };
+}
+
+async function pollResult(scan_id) {
+    for (let i = 0; i < 30; i++) {
+        await new Promise(r => setTimeout(r, 1000));
+        const r = await fetch(`/api/scan/result/${scan_id}`);
+        const d = await r.json();
+        if (d.ready) {
+            showSummary(d.data);
+            return;
+        }
+    }
+}
+
+function showSummary(data) {
+    const checks = data.checks || {};
+    let high = 0, medium = 0, low = 0, totalFindings = 0;
+    for (const cd of Object.values(checks)) {
+        for (const f of (cd.findings || [])) {
+            totalFindings++;
+            if (f.risk === "high")   high++;
+            if (f.risk === "medium") medium++;
+            if (f.risk === "low")    low++;
+        }
+    }
+    // Crawl findings
+    for (const ep of (data.crawlData?.scan_results || [])) {
+        for (const grp of [ep.bac, ep.auth]) {
+            if (!grp || grp.error) continue;
+            for (const cd of Object.values(grp)) {
+                for (const f of (cd.findings || [])) {
+                    totalFindings++;
+                    if (f.risk === "high")   high++;
+                    if (f.risk === "medium") medium++;
+                    if (f.risk === "low")    low++;
+                }
+            }
+        }
+    }
+    const endpoints = data.crawlData?.discovery?.endpoints?.length || 0;
+
+    const el = document.getElementById("log-summary");
+    el.innerHTML = `
+        <h3 class="results-module-title">Scan Samenvatting</h3>
+        <div class="log-summary-grid">
+            <div class="log-summary-card">
+                <div class="log-summary-card__num num-high">${high}</div>
+                <div class="log-summary-card__label">Hoog risico</div>
+            </div>
+            <div class="log-summary-card">
+                <div class="log-summary-card__num num-medium">${medium}</div>
+                <div class="log-summary-card__label">Gemiddeld risico</div>
+            </div>
+            <div class="log-summary-card">
+                <div class="log-summary-card__num num-low">${low}</div>
+                <div class="log-summary-card__label">Laag risico</div>
+            </div>
+            <div class="log-summary-card">
+                <div class="log-summary-card__num num-found">${totalFindings}</div>
+                <div class="log-summary-card__label">Totaal findings</div>
+            </div>
+            ${endpoints ? `<div class="log-summary-card">
+                <div class="log-summary-card__num" style="color:var(--accent);">${endpoints}</div>
+                <div class="log-summary-card__label">Endpoints gevonden</div>
+            </div>` : ""}
+        </div>
+        <div style="text-align:center;">
+            <a href="/scan" class="btn btn--primary">Volledige scan bekijken →</a>
+        </div>
+    `;
+    el.classList.remove("hidden");
+}
+
+function clearLog(keepHeader = true) {
+    const body = document.getElementById("log-body");
+    body.innerHTML = keepHeader
+        ? `<div class="log-line log-line--muted"><span class="log-line__prefix">~</span><span class="log-line__msg">Wacht op scan…</span></div>`
+        : "";
+}
+
+function escHtml(s) {
+    const d = document.createElement("div");
+    d.textContent = String(s);
+    return d.innerHTML;
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("log-url").addEventListener("keydown", e => {
+        if (e.key === "Enter") startLoggedScan();
+    });
+});
+</script>
+{% endblock %}

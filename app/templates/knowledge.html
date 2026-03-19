@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+
+{% block title %}VulnScope — Knowledge Base{% endblock %}
+
+{% block content %}
+<section class="kb-section">
+    <h1 class="page-title">Knowledge Base</h1>
+    <p class="page-subtitle">Leer over web vulnerabilities: hoe ze werken, hoe je ze vindt, en hoe je ze voorkomt.</p>
+
+    <div class="kb-grid">
+        <a href="/knowledge/fingerprinting" class="kb-card kb-card--available">
+            <div class="kb-card__header">
+                <span class="kb-card__icon"><i class="ph-bold ph-fingerprint"></i></span>
+                <span class="kb-card__badge kb-card__badge--available">Beschikbaar</span>
+            </div>
+            <h3 class="kb-card__title">Fingerprinting</h3>
+            <p class="kb-card__text">
+                Informatie verzamelen over een webapplicatie: server type, technologie stack,
+                verborgen bestanden, security headers, en meer.
+            </p>
+            <div class="kb-card__topics">
+                <span class="tag">HTTP Headers</span>
+                <span class="tag">Cookies</span>
+                <span class="tag">robots.txt</span>
+                <span class="tag">Technologie Detectie</span>
+                <span class="tag">Security Headers</span>
+            </div>
+        </a>
+
+        <a href="/knowledge/broken-access-control" class="kb-card kb-card--available">
+            <div class="kb-card__header">
+                <span class="kb-card__icon"><i class="ph-bold ph-lock-key-open"></i></span>
+                <span class="kb-card__badge kb-card__badge--available">Beschikbaar</span>
+            </div>
+            <h3 class="kb-card__title">Broken Access Control</h3>
+            <p class="kb-card__text">
+                Ongeautoriseerde toegang verkrijgen tot data of functionaliteiten door
+                access controls te omzeilen of te manipuleren.
+            </p>
+            <div class="kb-card__topics">
+                <span class="tag">IDOR</span>
+                <span class="tag">Privilege Escalation</span>
+                <span class="tag">Forced Browsing</span>
+                <span class="tag">CORS</span>
+                <span class="tag">Sensitive Files</span>
+            </div>
+        </a>
+
+        <a href="/knowledge/broken-authentication" class="kb-card kb-card--available">
+            <div class="kb-card__header">
+                <span class="kb-card__icon"><i class="ph-bold ph-key"></i></span>
+                <span class="kb-card__badge kb-card__badge--available">Beschikbaar</span>
+            </div>
+            <h3 class="kb-card__title">Broken Authentication</h3>
+            <p class="kb-card__text">
+                Zwakke inlogbeveiliging exploiteren via brute force, default credentials,
+                username enumeration, en onveilige sessies.
+            </p>
+            <div class="kb-card__topics">
+                <span class="tag">Brute Force</span>
+                <span class="tag">Default Credentials</span>
+                <span class="tag">Enumeration</span>
+                <span class="tag">Session Management</span>
+                <span class="tag">Password Reset</span>
+            </div>
+        </a>
+
+        <div class="kb-card kb-card--locked">
+            <div class="kb-card__header">
+                <span class="kb-card__icon"><i class="ph-bold ph-code"></i></span>
+                <span class="kb-card__badge">Binnenkort</span>
+            </div>
+            <h3 class="kb-card__title">Cross-Site Scripting (XSS)</h3>
+            <p class="kb-card__text">
+                Kwaadaardige scripts injecteren in webpagina's die door andere gebruikers bekeken worden.
+            </p>
+        </div>
+
+        <div class="kb-card kb-card--locked">
+            <div class="kb-card__header">
+                <span class="kb-card__icon"><i class="ph-bold ph-database"></i></span>
+                <span class="kb-card__badge">Binnenkort</span>
+            </div>
+            <h3 class="kb-card__title">SQL Injection</h3>
+            <p class="kb-card__text">
+                Database queries manipuleren via gebruikersinput om data te lezen, wijzigen of verwijderen.
+            </p>
+        </div>
+
+        <div class="kb-card kb-card--locked">
+            <div class="kb-card__header">
+                <span class="kb-card__icon"><i class="ph-bold ph-folder-open"></i></span>
+                <span class="kb-card__badge">Binnenkort</span>
+            </div>
+            <h3 class="kb-card__title">Local File Inclusion (LFI)</h3>
+            <p class="kb-card__text">
+                Serverbestanden laden door bestandspaden te manipuleren in URL-parameters.
+            </p>
+        </div>
+
+        <div class="kb-card kb-card--locked">
+            <div class="kb-card__header">
+                <span class="kb-card__icon"><i class="ph-bold ph-arrow-square-out"></i></span>
+                <span class="kb-card__badge">Binnenkort</span>
+            </div>
+            <h3 class="kb-card__title">Open Redirect</h3>
+            <p class="kb-card__text">
+                Gebruikers doorsturen naar kwaadaardige websites via vertrouwde domeinen.
+            </p>
+        </div>
+
+        <div class="kb-card kb-card--locked">
+            <div class="kb-card__header">
+                <span class="kb-card__icon"><i class="ph-bold ph-identification-badge"></i></span>
+                <span class="kb-card__badge">Binnenkort</span>
+            </div>
+            <h3 class="kb-card__title">IDOR</h3>
+            <p class="kb-card__text">
+                Ongeautoriseerde toegang tot resources door object-referenties te wijzigen.
+            </p>
+        </div>
+    </div>
+</section>
+{% endblock %}
